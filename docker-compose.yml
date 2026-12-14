@@ -1,0 +1,41 @@
+# `docker compose up -d db` starts only PostgreSQL (for local development).
+# `docker compose up --build` starts the database, the API and the client.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sweety
+      POSTGRES_PASSWORD: sweety
+      POSTGRES_DB: sweety
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./server/src/db/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sweety"]
+      interval: 2s
+      retries: 20
+
+  server:
+    build: ./server
+    environment:
+      DATABASE_URL: postgres://sweety:sweety@db:5432/sweety
+      JWT_SECRET: docker-demo-secret-change-me
+      CLIENT_ORIGIN: http://localhost:8080
+      TZ: Asia/Kolkata
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "4000:4000"
+
+  client:
+    build: ./client
+    depends_on:
+      - server
+    ports:
+      - "8080:80"
+
+volumes:
+  pgdata:
